@@ -15,6 +15,7 @@
   codegraph = pkgs.callPackage ./codegraph.nix {};
   oh-my-pi = pkgs.callPackage ./oh-my-pi.nix {};
   sashiko = pkgs.callPackage ./sashiko.nix {}; # Linux kernel AI code review (official prebuilt release binary, see packages/sashiko.nix)
+  opencodereview = pkgs.callPackage ./opencodereview.nix {}; # Alibaba Open Code Review: AI code review CLI (`ocr`, official prebuilt release binary, see packages/opencodereview.nix)
   # OpenCode v2: built from source via the official flake (github:anomalyco/opencode @ v2.2.4; see flake.nix for why not v2.2.5..v2.3.2)
   opencode-v2 = inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.opencode;
 in {
@@ -124,6 +125,7 @@ in {
     claude-desktop # official Linux beta (packaged from the apt repo, see packages/claude-desktop.nix)
     oh-my-pi
     sashiko
+    opencodereview
     marktext
     gittyup
     wl-clipboard
