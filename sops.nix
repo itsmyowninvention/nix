@@ -28,5 +28,6 @@
   environment.extraInit = ''
     export EXA_API_KEY="$(cat ${config.sops.secrets.exa_api_key.path})"
     export NEW_API_KEY="$(cat ${config.sops.secrets.new_api_key.path})"
+    export LLM_API_KEY="$(cat ${config.sops.secrets.new_api_key.path})"
   '';
 }
