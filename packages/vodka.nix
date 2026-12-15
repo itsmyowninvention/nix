@@ -10,11 +10,18 @@
 #
 # 为什么用预编译包而不从源码编: 官方 v0.7.4/v0.7.5 没附 Linux 包, 从源码交叉编译要
 # cargo-xwin + Windows SDK, 在 Nix 沙箱里要额外固定 600 MB 的微软 SDK; 这个 fork 直接
-# 提供编好的 vodka.exe + shader + 脚本, 校验 SHA256 即可。
+# 提供编好的 vodka.exe + shader + 脚本 + Tauri 启动器, 校验 SHA256 即可。
 #
-# 不含它的 Tauri 图形启动器 (vodka-launcher): 那是按 Ubuntu/Arch 的 /usr/lib 布局链接
-# WebKit2GTK/GTK3 的 ELF, NixOS 上跑不起来; 下面的 vodka-run / vodka-setup 透传它的
-# run.sh / setup.sh, 功能完整。
+# 三个入口:
+#   vodka          Tauri 图形启动器 (Play / Mods / Runtimes / PC Setup / Settings)
+#   vodka-run      透传它的 linux/run.sh (命令行启动; 排错时看完整输出)
+#   vodka-setup    透传它的 linux/setup.sh (--check 做预检; 不带参数则准备 prefix + 编译器)
+#
+# Tauri 启动器 (vodka-launcher): 上游是按 Ubuntu/Arch 的 /usr/lib 布局链接 GTK3/WebKit2GTK
+# 的 ELF。这里用 autoPatchelfHook 把 RPATH 指到 nixpkgs 的库, wrapGAppsHook3 设好 WebKit
+# 运行时需要的 GSETTINGS / XDG_DATA_DIRS 等。它以内嵌的方式带前端资源, 不需要外部 dist/。
+# 它以自身所在目录为根找 vodka.exe / shader-replace / linux/*.sh, 所以和它们一起放进
+# share/vodka/, 启动时同样先同步到可写目录再执行。
 #
 # 为什么运行时要复制到可写目录（见下方 wrapper）：它的 setup.sh 会用 winetricks 往 Proton
 # prefix 装 d3dcompiler_47.dll, run.sh 以脚本自身位置定位 vodka.exe; Nix store 只读。
@@ -28,13 +35,28 @@
   stdenv,
   pkgs,
   fetchurl,
-  # 上游 linux/*.sh 的运行时依赖
+  autoPatchelfHook,
+  wrapGAppsHook3,
+  # Tauri 启动器的动态链接库 (autoPatchelfHook 的搜索路径)
+  gtk3,
+  webkitgtk_4_1,
+  libsoup_3,
+  glib,
+  cairo,
+  gdk-pixbuf,
+  dbus,
+  pango,
+  atk,
+  harfbuzz,
+  glib-networking,
+  # 上游 linux/*.sh 和启动器的运行时依赖
   bash,
   coreutils,
   curl,
   cabextract,
   umu-launcher,
   winetricks, # setup.sh 用它往 Proton prefix 装 d3dcompiler_47.dll
+  systemd, # 启动器用 systemd-inhibit 在游戏时阻止 KDE 熄屏/休眠
   # Proton 目录（含可执行 proton）。它的 vodka_find_proton 优先用 PROTONPATH, 其次扫
   # Steam 目录; NixOS 上由这里显式指定, 用户可用 PROTONPATH 覆盖（例如用已装的
   # protonup-qt 下载更新的 GE-Proton: 上游要求 11-16+）。
@@ -50,7 +72,7 @@
     hash = "sha256-kivVAoRK8f/SywopjSAj0Z0rFWy7ZxHO/qOQkY7odY0=";
   };
 
-  # 上游 linux/*.sh 通过 `type -P` 查找的工具
+  # 上游 linux/*.sh 通过 `type -P` 查找的工具; 启动器也通过 PATH 找 umu-run / systemd-inhibit
   runtimePath = lib.makeBinPath [
     bash
     coreutils # realpath sha256sum od dd mktemp
@@ -58,6 +80,7 @@
     cabextract
     umu-launcher # 提供 umu-run
     winetricks
+    systemd
   ];
 
   # proton-ge-bin 的 out 输出只是占位文件（"should not be installed into environments"），
@@ -65,7 +88,8 @@
   protonDir = proton-ge-bin.steamcompattool;
 
   # 所有入口共用的前置：把 store 里的文件增量同步到可写目录，并设好 runner。
-  # 上游 vodka_repo_root() 以脚本自身位置定位 vodka.exe，所以必须调用可写副本里的脚本。
+  # 上游 vodka_repo_root() 以脚本自身位置定位 vodka.exe, 启动器也以自身所在目录为根,
+  # 所以都必须从可写副本里启动。
   # cp -n 不覆盖用户已有文件；--no-preserve=ownership 让用户成为副本所有者（store 里是
   # root:root）；chmod 去掉 store 的只读位，否则上游脚本无法往旁边写文件。@out@ 在
   # installPhase 由 substitute 填成 store 路径。
@@ -81,6 +105,15 @@
     export PROTONPATH="''${PROTONPATH:-${protonDir}}"
   '';
 
+  # 图形启动器入口: 同步后从副本目录执行 (cwd 也是副本目录, 它按相对路径找 shader-replace)
+  launcherScript = pkgs.writeText "vodka" ''
+    #!${bash}/bin/bash
+    set -euo pipefail
+    ${syncApp}
+    cd "$app"
+    exec "$app/vodka-launcher" "$@"
+  '';
+
   # 终端入口：透传上游 run.sh / setup.sh
   #   vodka-run [--print-env|--dry-run|--prepare-shaders] <游戏目录或 exe> [-- 传给 vodka.exe 的参数]
   #   vodka-setup [--check]
@@ -92,12 +125,53 @@
       exec "${bash}/bin/bash" "$app/linux/${script}.sh" "$@"
     '')
   ["run" "setup"];
+
+  desktopItem = pkgs.makeDesktopItem {
+    name = pname;
+    exec = pname;
+    icon = pname;
+    comment = "GTA VI Launcher (VODKA Linux/AMD): Xbox Series compatibility layer on AMD Radeon / Mesa RADV";
+    desktopName = "GTA VI - Vodka - Linux";
+    terminal = false;
+    categories = ["Game"];
+    keywords = ["GTA" "VI" "GTA6" "VODKA" "xbox" "Proton" "FSR" "AMD"];
+    startupWMClass = "vodka-launcher";
+  };
 in
   stdenv.mkDerivation {
     inherit pname version src;
 
+    nativeBuildInputs = [
+      autoPatchelfHook
+      wrapGAppsHook3
+      pkgs.copyDesktopItems
+    ];
+    buildInputs = [
+      gtk3
+      webkitgtk_4_1
+      libsoup_3
+      glib
+      cairo
+      gdk-pixbuf
+      dbus
+      pango
+      atk
+      harfbuzz
+      glib-networking
+    ];
+    desktopItems = [desktopItem];
+
     dontBuild = true;
     dontConfigure = true;
+
+    # autoPatchelfHook 作用于整个 $out (启动器的 RPATH 在 fixupPhase 被指向 store 里的库)。
+    # 但 wrapGAppsHook3 只扫 $out/bin 和 $out/libexec, 而启动器必须和 vodka.exe /
+    # shader-replace 放在同一目录 (它以自身所在目录为根), 所以在 postFixup 用它提供的
+    # wrapGApp 手动包装: 它带上 gappsWrapperArgs 里的 XDG_DATA_DIRS (GSettings schemas) /
+    # GIO_EXTRA_MODULES / GDK_PIXBUF_MODULE_FILE 等, WebKit 运行时需要这些。
+    postFixup = ''
+      wrapGApp "$out/share/vodka/vodka-launcher" --argv0 vodka-launcher
+    '';
 
     installPhase = ''
       runHook preInstall
@@ -108,11 +182,13 @@ in
       chmod -R u+rw $out/share/vodka
       # 上游的 install.sh / build.sh / package.sh 是给源码 checkout 用的, 预编译包里不需要
       rm -f $out/share/vodka/linux/{build,install,package}.sh
+      install -Dm644 icon.png $out/share/icons/hicolor/256x256/apps/vodka.png
 
+      install -Dm755 ${launcherScript} $out/bin/vodka
       install -Dm755 ${builtins.elemAt terminalScripts 0} $out/bin/vodka-run
       install -Dm755 ${builtins.elemAt terminalScripts 1} $out/bin/vodka-setup
       # 填入本包在 store 里的路径（见 syncApp）
-      substituteInPlace $out/bin/vodka-run $out/bin/vodka-setup --subst-var out
+      substituteInPlace $out/bin/vodka $out/bin/vodka-run $out/bin/vodka-setup --subst-var out
 
       runHook postInstall
     '';
@@ -123,6 +199,6 @@ in
       license = lib.licenses.gpl3Plus;
       platforms = ["x86_64-linux"];
       sourceProvenance = with lib.sourceTypes; [binaryNativeCode];
-      mainProgram = "vodka-run";
+      mainProgram = "vodka";
     };
   }

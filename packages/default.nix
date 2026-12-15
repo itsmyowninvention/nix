@@ -17,7 +17,7 @@
   sashiko = pkgs.callPackage ./sashiko.nix {}; # Linux kernel AI code review (official prebuilt release binary, see packages/sashiko.nix)
   imfile = pkgs.callPackage ./imfile.nix {}; # GUI download manager (Motrix fork, official AppImage from GitHub Releases, see packages/imfile.nix)
   opencodereview = pkgs.callPackage ./opencodereview.nix {}; # Alibaba Open Code Review: AI code review CLI (`ocr`, official prebuilt release binary, see packages/opencodereview.nix)
-  vodka = pkgs.callPackage ./vodka.nix {}; # Xbox Series compatibility layer for GTA VI, Linux + AMD Radeon edition (Mhyster fork: prebuilt Windows runtime + AMD-tuned shaders, run via umu + Proton; see packages/vodka.nix)
+  vodka = pkgs.callPackage ./vodka.nix {}; # Xbox Series compatibility layer for GTA VI, Linux + AMD Radeon edition (Mhyster fork: prebuilt Windows runtime + AMD-tuned shaders + Tauri launcher, run via umu + Proton; see packages/vodka.nix)
   # OpenCode v2: built from source via the official flake (github:anomalyco/opencode @ v2.2.4; see flake.nix for why not v2.2.5..v2.3.2)
   opencode-v2 = inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.opencode;
 in {
@@ -131,7 +131,7 @@ in {
     oh-my-pi
     sashiko
     opencodereview
-    vodka # Xbox Series compatibility layer for GTA VI (`vodka-run` to play, `vodka-setup` to prepare; no GUI launcher)
+    vodka # Xbox Series compatibility layer for GTA VI (`vodka` GUI launcher, `vodka-run`/`vodka-setup` for the terminal)
     marktext
     gittyup
     wl-clipboard
