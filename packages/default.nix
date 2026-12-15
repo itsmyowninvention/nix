@@ -137,6 +137,7 @@ in {
     gtkwave
     libreoffice-fresh # office suite for editing xlsx/docx
     lutris
+    umu-launcher # umu-run: Proton outside Steam (Steam Linux Runtime + protonfixes), required by Lutris to launch Proton runners
   ];
 
   programs._1password-gui = {
