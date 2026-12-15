@@ -87,21 +87,40 @@
   # 真正的 Proton 在 steamcompattool 输出里。与 Steam 的 extraCompatPackages 用同一份。
   protonDir = proton-ge-bin.steamcompattool;
 
-  # 所有入口共用的前置：把 store 里的文件增量同步到可写目录，并设好 runner。
+  # 同步到可写目录时保留的用户状态: 键位设置、setup 装好的 shader 编译器、mods、便携存档。
+  # 其余一切以 store 里的包为准。转成 find 的 `! -name` 条件 (不用 -regex: GNU find 默认
+  # 的 Emacs 正则里 (a|b) 是字面量不是分组, 踩过一次)。
+  userKept = ["bindings.ini" "d3dcompiler_47.dll" "mods" "data" "vodka-portable.txt" ".nix-out"];
+  userKeptFindArgs = lib.concatMapStringsSep " " (n: "! -name ${lib.escapeShellArg n}") userKept;
+
+  # 所有入口共用的前置：把 store 里的文件同步到可写目录，并设好 runner。
   # 上游 vodka_repo_root() 以脚本自身位置定位 vodka.exe, 启动器也以自身所在目录为根,
   # 所以都必须从可写副本里启动。
-  # cp -n 不覆盖用户已有文件；--no-preserve=ownership 让用户成为副本所有者（store 里是
-  # root:root）；chmod 去掉 store 的只读位，否则上游脚本无法往旁边写文件。@out@ 在
-  # installPhase 由 substitute 填成 store 路径。
+  #
+  # 同步规则 (store 里有的以 store 为准, 用户状态保留):
+  #   1. 包变了 (副本里的 .nix-out 标记不等于当前 store 路径, 包括没有标记的旧副本):
+  #      删掉副本里除用户状态外的一切, 避免上一个包的文件残留。这不是假想: 从官方版
+  #      换到这个 fork 时, 旧的 Tk 启动器 launcher.py 和官方的 run.sh 留在副本里并被执行,
+  #      报 "Install Python Tk"。版本号相同但重新打包 (改了 patchelf 等) 时 store 路径也会变,
+  #      所以用 store 路径而不是版本号做标记。
+  #   2. cp -a 覆盖同步 (不是 cp -n: -n 永不覆盖, 旧文件会一直留着)。
+  #      --no-preserve=ownership 让用户成为副本所有者 (store 里是 root:root)。
+  #   3. chmod 去掉 store 的只读位, 否则上游脚本无法往旁边写文件。
+  # @out@ 在 installPhase 由 substitute 填成 store 路径。
   # 它的 vodka_load_dirs() 让环境里已有的 PROTONPATH / LARP_* 优先于 ~/.config/vodka/linux.env,
   # 所以这里设的默认值会被尊重 (用户显式传的 PROTONPATH 仍然优先于默认值)。
   syncApp = ''
     export PATH="${runtimePath}:$PATH"
     VODKA_HOME="''${VODKA_HOME:-$HOME/.local/share/vodka}"
     app="$VODKA_HOME/app"
+    src="@out@/share/vodka"
     mkdir -p "$app"
-    cp -an --no-preserve=ownership "@out@/share/vodka/." "$app/"
+    if [ "$(cat "$app/.nix-out" 2>/dev/null)" != "@out@" ]; then
+      (cd "$app" && find . -mindepth 1 -maxdepth 1 ${userKeptFindArgs} -exec rm -rf {} +)
+    fi
+    cp -a --no-preserve=ownership "$src/." "$app/"
     chmod -R u+rwX "$app"
+    echo -n "@out@" > "$app/.nix-out"
     export PROTONPATH="''${PROTONPATH:-${protonDir}}"
   '';
 
