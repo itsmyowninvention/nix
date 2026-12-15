@@ -136,6 +136,7 @@ in {
     jupyter-all
     gtkwave
     libreoffice-fresh # office suite for editing xlsx/docx
+    lutris
   ];
 
   programs._1password-gui = {

@@ -24,5 +24,6 @@ in {
     steam
     proton-ge-bin
     monado
+    lutris
     ;
 }
