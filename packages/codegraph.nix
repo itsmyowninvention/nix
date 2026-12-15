@@ -5,9 +5,9 @@
   makeWrapper,
   autoPatchelfHook,
 }: let
-  version = "1.6.4";
+  version = "1.6.7";
   platform = "linux-x64";
-  hash = "sha256-hHfzhBy6asjEWEfULrUlTx8tf7wwRbrzM+HL6SJnAi0=";
+  hash = "sha256-VZEL74BTmXxf/QIk6H1lQ6SY8K16wyBFj7M99mIhehY=";
 in
   stdenv.mkDerivation {
     pname = "codegraph";

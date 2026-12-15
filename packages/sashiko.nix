@@ -27,13 +27,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "sashiko";
-  version = "0.9.8";
+  version = "0.9.9";
   # upstream tag names are "v.<version>", not "v<version>"
   tag = "v.${finalAttrs.version}";
 
   src = fetchurl {
     url = "https://github.com/sashiko-dev/sashiko/releases/download/${finalAttrs.tag}/sashiko-${finalAttrs.tag}-x86_64-unknown-linux-gnu.tar.gz";
-    hash = "sha256-HQ9Hg2wDkxI3XGd2ixAlJQB2Vu1a+jSZfrZOeu6hn7c=";
+    hash = "sha256-xbXhSDg2AnI/JJx8F3GufeWJ3Wqj6YZhYavMLnKsNw4=";
   };
 
   sourceRoot = "sashiko-${finalAttrs.tag}-x86_64-unknown-linux-gnu";

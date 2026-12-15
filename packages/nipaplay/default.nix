@@ -264,16 +264,24 @@ in
       patchelf --shrink-rpath --allowed-rpath-prefixes "$NIX_STORE" $out/app/nipaplay-reload/lib/lib*.so
     '';
 
-    extraWrapProgramArgs = ''
-      --prefix LD_LIBRARY_PATH : /run/opengl-driver/lib:${vulkan-loader}/lib \
-      --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : ${
-        lib.makeSearchPath "lib/gstreamer-1.0" [
-          gst_all_1.gst-plugins-base
-          gst_all_1.gst-plugins-good
-          gst_all_1.gst-plugins-bad
-        ]
-      }
-    '';
+    # List form (nixpkgs-unstable a349d4b3+): build-dart-application deprecated
+    # the string form; its compat layer splits on whitespace and does not
+    # understand backslash continuations, so a trailing backslash became a
+    # standalone wrapProgram argument and failed the build.
+    extraWrapProgramArgs = [
+      "--prefix"
+      "LD_LIBRARY_PATH"
+      ":"
+      "/run/opengl-driver/lib:${vulkan-loader}/lib"
+      "--prefix"
+      "GST_PLUGIN_SYSTEM_PATH_1_0"
+      ":"
+      (lib.makeSearchPath "lib/gstreamer-1.0" [
+        gst_all_1.gst-plugins-base
+        gst_all_1.gst-plugins-good
+        gst_all_1.gst-plugins-bad
+      ])
+    ];
 
     meta = {
       description = "A modern cross-platform local video player with danmaku support";

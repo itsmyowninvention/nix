@@ -25,12 +25,16 @@
     nixvim.url = "github:nix-community/nixvim/nixos-26.05";
 
     opencode = {
-      # NOT v2.2.5..v2.3.2: all ship a wrong opencode-node_modules FOD hash upstream
-      # (v2.3.0/v2.3.1/v2.3.2 nix/hashes.json all specify sha256-UOVs48Z4yO4TJv859cg89lsul54KB9StTSl/VSQJXmc=;
-      # builds verified locally: v2.2.7 got 1mAAHaGw…, v2.3.0 got zOejpMyU… (2026-11-16),
-      # v2.3.2 got At902X9Dxopt9Z2oHelDXwb9mgM9wPpI44UlQApLVYg= (2026-11-23) — all mismatch, FOD fails).
-      # v2.2.4 is the newest tag that builds. Re-bump once upstream fixes the node_modules hash.
-      url = "github:anomalyco/opencode/v2.2.4";
+      # NOT v2.2.5..v2.3.2 (wrong opencode-node_modules FOD hash upstream; builds verified locally
+      # 2026-11-16/23, all mismatch) and NOT v2.4.0, v2.4.2..v2.5.1: builds verified locally
+      # (2026-11-30 / 2026-12-14), all ship a wrong nix/hashes.json nodeModules sha256 for x86_64-linux:
+      #   v2.4.0 specified 1YrR3eb2… got sdMjb/l8…
+      #   v2.4.2 specified LhAICCt8… got RXrwbOwb…
+      #   v2.4.3 specified LhAICCt8… got IQmeXlaB…
+      #   v2.5.1 specified LhAICCt8… got DnYqeOBQ… (2026-12-14; v2.4.2..v2.5.1 all still specify LhAICCt8…)
+      # v2.4.1 is the only tag whose specified hash (sdMjb/l8…) matches its real build, and the
+      # newest one that builds. Re-bump once upstream fixes the node_modules hash again.
+      url = "github:anomalyco/opencode/v2.4.1";
     };
   };
 
