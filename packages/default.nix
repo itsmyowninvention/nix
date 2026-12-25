@@ -68,6 +68,7 @@ in {
     ssh-to-age
     sops
     openssh
+    cloudflared # Cloudflare Tunnel CLI (cloudflared tunnel ...)
 
     # Nix tools
     nixd
