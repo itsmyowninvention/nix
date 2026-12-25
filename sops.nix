@@ -18,7 +18,7 @@
       owner = "zhaochanglong";
       mode = "0400";
     };
-    new_api_key = {
+    sudocode_api_key = {
       sopsFile = "${self}/secrets/api_keys.yaml";
       owner = "zhaochanglong";
       mode = "0400";
@@ -27,7 +27,6 @@
 
   environment.extraInit = ''
     export EXA_API_KEY="$(cat ${config.sops.secrets.exa_api_key.path})"
-    export NEW_API_KEY="$(cat ${config.sops.secrets.new_api_key.path})"
-    export LLM_API_KEY="$(cat ${config.sops.secrets.new_api_key.path})"
+    export SUDOCODE_API_KEY="$(cat ${config.sops.secrets.sudocode_api_key.path})"
   '';
 }
