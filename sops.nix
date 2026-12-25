@@ -23,6 +23,11 @@
       owner = "zhaochanglong";
       mode = "0400";
     };
+    cloudflared_tunnel_token = {
+      sopsFile = "${self}/secrets/cloudflared.yaml";
+      owner = "zhaochanglong";
+      mode = "0400";
+    };
   };
 
   environment.extraInit = ''

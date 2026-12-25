@@ -55,7 +55,7 @@ sudo nixos-rebuild switch --flake .#hades
 ├── sops.nix                     # 密钥管理 (API keys)
 ├── sshd.nix                     # SSH 服务
 ├── zram.nix                     # ZRAM 内存压缩 (zstd)
-├── firewall.nix                 # 防火墙端口 (SillyTavern, Openlist, New API)
+├── firewall.nix                 # 防火墙端口 (Openlist, New API)
 ├── overlays/                    # nixpkgs overlay
 │   ├── default.nix              # 挂载 unstable overlay
 │   └── unstable.nix             # 从 nixpkgs-unstable 引入选定软件包
@@ -95,7 +95,7 @@ sudo nixos-rebuild switch --flake .#hades
 │   ├── appimage.nix             # AppImage 集成
 │   ├── mcp.nix                  # MCP 服务器 (playwright, sequential-thinking, exa)
 │   ├── mpd.nix                  # MPD 音乐服务器
-│   ├── podman/                  # Podman 用户服务 (Openlist, MaiBot, New API)
+│   ├── podman/                  # Openlist 和 SillyTavern + Cloudflare Tunnel
 │   └── config/                  # 桌面环境配置
 │       ├── hypr/                # Hyprland 窗口管理器
 │       ├── rofi/                # Rofi 启动器
@@ -120,6 +120,35 @@ sops secrets/<name>.yaml
 - `exa_api_key` / `deepseek_api_key` — API 密钥（导出为环境变量）
 
 Secure Boot 证书通过 lanzaboote 的 `pkiBundle = "/etc/secureboot"` 引用，需在目标机器上预先部署。
+
+## SillyTavern + Cloudflare Tunnel
+
+1. 先在 Cloudflare Zero Trust → Access → Applications 新建 Self-hosted 应用。填完整域名（如 `st.example.com`），路径留空。仅保留一条 `Allow → Include → Emails → 你的完整邮箱`，不要添加 Bypass 或 Everyone。可用 One-time PIN 登录，建议为邮箱开启两步验证。
+2. 新建专用的 Cloudflared Tunnel，暂不发布路由。复制 Docker 安装命令中 `--token` 后的值，不要执行安装命令，也不要把令牌发给别人。
+3. 在仓库根目录运行下面的命令。仅在隐藏输入提示中粘贴令牌，成功后再执行下一段。
+
+```bash
+(
+  token=$(systemd-ask-password 'Cloudflare Tunnel Token:') &&
+  test -n "$token" &&
+  printf 'cloudflared_tunnel_token: "%s"\n' "$token" |
+    sops encrypt --filename-override secrets/cloudflared.yaml --output secrets/cloudflared.yaml
+)
+```
+
+4. 备份 `~/.config/sillytavern/` 并停止旧实例。`home/podman/sillytavern.nix` 仅在加密令牌文件纳入 flake 后启用两个容器。应用整套 `hades` 配置后，Home Manager 通过用户级 systemd 管理它们。不要再启动映射了 8000 的旧实例。
+
+```bash
+git add home/podman/sillytavern.nix secrets/cloudflared.yaml &&
+sudo nixos-rebuild switch --flake .#hades &&
+systemctl --user start podman-cloudflared.service &&
+systemctl --user status podman-sillytavern.service podman-cloudflared.service
+```
+
+5. Tunnel 显示 Healthy 后，添加与 Access 完全相同的域名，类型 HTTP，目标 `127.0.0.1:8000`。开启 Protect with Access，选择上述应用。两个容器共享网络，宿主机无需开放端口。
+6. 无痕访问首页和 `/api/` 应先进入 Access 或被拒绝；其他邮箱不能进入。本人通过后还需输入原酒馆的 Basic Auth 账号密码（如已启用）。用 `ss -lnt 'sport = :8000'` 确认宿主机没有监听。
+
+查看日志：`journalctl --user -u podman-sillytavern -u podman-cloudflared -n 50`。停止两个容器：`systemctl --user stop podman-sillytavern`。轮换令牌后重新加密、应用系统配置，再用 `systemctl --user restart podman-cloudflared` 重新挂载令牌文件。
 
 ## Flake 输入
 
